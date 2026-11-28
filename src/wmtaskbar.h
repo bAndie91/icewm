@@ -77,6 +77,10 @@ public:
         return whichTaskBar(client) != nullptr;
     }
 
+    // The instance sitting on the given monitor, or null if there is none
+    // (a single bar only exists on one monitor).
+    static TaskBar* onScreen(int screen);
+
     // True if this instance should host a "singleton" applet configured
     // with the given monitor-descriptor preference (one of the
     // TaskBar*Screen prefs, e.g. taskBarMailboxScreen): always true when

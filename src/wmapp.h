@@ -69,6 +69,17 @@ public:
         return fInputTracking && fClickSeq > fFocusSeq ? fClickScreen : -1;
     }
     void noteFocusChange() { fFocusSeq = ++fSeq; }
+    // The user acted on a monitor in a way that moved the focus away from
+    // it (show desktop). Until the focus changes again that monitor counts
+    // for the next key, as if the user had clicked on it, and the device
+    // used last stays the same.
+    void noteScreenActivity(int screen) {
+        const bool keyboard = keyboardUsedLastNotPointer();
+        fClickScreen = screen;
+        fClickSeq = ++fSeq;
+        if (keyboard)
+            fKeySeq = ++fSeq;
+    }
     static bool placementDebug();
 
     virtual void actionPerformed(YAction action, unsigned int modifiers = 0);

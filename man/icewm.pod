@@ -1009,7 +1009,9 @@ Opens the IceWM system dialog in the center of the screen.
 
 =item B<KeySysMenu>=C<Ctrl+Esc>
 
-Activates the IceWM root menu in the lower left corner.
+Activates the IceWM root menu on the monitor where the user is working:
+the one of the last mouse click on the desktop or a task bar, else the one
+of the focused window, else the one with the mouse pointer.
 
 =item B<KeySysWindowList>=C<Alt+Ctrl+Esc>
 
@@ -1173,7 +1175,16 @@ Hides all windows.
 
 =item B<KeySysShowDesktop>=C<Alt+Ctrl+d>
 
-Unmaps all windows to show the desktop.
+Unmaps all windows to show the desktop. With several monitors only the
+windows of the monitor where the user is working are unmapped, chosen as
+for B<KeySysMenu>. The show desktop button of a task bar likewise acts on
+the monitor of that task bar.
+
+=item B<KeySysShowDesktopAllMonitors>=C<Alt+Ctrl+Shift+d>
+
+Unmaps all windows of all monitors to show the desktop. As long as any
+monitor still shows a window, this unmaps it instead of bringing back the
+windows.
 
 =item B<KeySysCollapseTaskBar>=C<Alt+Ctrl+h>
 

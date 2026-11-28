@@ -100,6 +100,7 @@ WMKey gKeySysMinimizeAll( XK_F9, kfAlt+kfShift, "Alt+Shift+F9" );
 WMKey gKeySysHideAll( XK_F11, kfAlt+kfShift, "Alt+Shift+F11" );
 WMKey gKeySysUndoArrange( XK_F7, kfAlt+kfShift, "Alt+Shift+F7" );
 WMKey gKeySysShowDesktop( 'd', kfAlt+kfCtrl, "Alt+Ctrl+d" );
+WMKey gKeySysShowDesktopAllMonitors( 'd', kfAlt+kfCtrl+kfShift, "Alt+Ctrl+Shift+d" );
 WMKey gKeySysCollapseTaskBar( 'h', kfAlt+kfCtrl, "Alt+Ctrl+h" );
 
 // vim: set sw=4 ts=4 et:

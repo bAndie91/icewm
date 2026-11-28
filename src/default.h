@@ -537,7 +537,7 @@ cfoption icewm_preferences[] = {
     OKV("KeyTaskBarMovePrev",                   gKeyTaskBarMovePrev,            "Move the Task Bar button of the current window left"),
     OKV("KeySysWinMenu",                        gKeySysWinMenu,                 "Posts the system window menu."),
     OKV("KeySysDialog",                         gKeySysDialog,                  "Opens the IceWM system dialog in the center of the screen."),
-    OKV("KeySysMenu",                           gKeySysMenu,                    "Activates the IceWM root menu in the lower left corner."),
+    OKV("KeySysMenu",                           gKeySysMenu,                    "Activates the IceWM root menu on the monitor where the user is working."),
     OKV("KeySysWindowList",                     gKeySysWindowList,              "Opens the IceWM system window list in the center of the screen."),
     OKV("KeySysWinListMenu",                    gKeySysWinListMenu,             "Shows the window list menu."),
     OKV("KeySysKeyboardNext",                   gKeySysKeyboardNext,            "Switch to the next keyboard layout in the KeyboardLayouts list."),
@@ -580,7 +580,8 @@ cfoption icewm_preferences[] = {
     OKV("KeySysMinimizeAll",                    gKeySysMinimizeAll,             "Minimizes all windows."),
     OKV("KeySysHideAll",                        gKeySysHideAll,                 "Hides all windows."),
     OKV("KeySysUndoArrange",                    gKeySysUndoArrange,             "Undoes arrangement."),
-    OKV("KeySysShowDesktop",                    gKeySysShowDesktop,             "Minimizes all windows to show the desktop."),
+    OKV("KeySysShowDesktop",                    gKeySysShowDesktop,             "Minimizes all windows of the monitor where the user is working to show the desktop."),
+    OKV("KeySysShowDesktopAllMonitors",         gKeySysShowDesktopAllMonitors,  "Minimizes all windows of all monitors to show the desktop."),
     OKV("KeySysCollapseTaskBar",                gKeySysCollapseTaskBar,         "Toggles displaying the task bar."),
 
     OKF("WorkspaceNames",                       addWorkspace, "Add a workspace"),

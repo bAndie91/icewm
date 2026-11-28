@@ -243,18 +243,19 @@ public:
     void smartPlace(YArrange arrange);
     void getCascadePlace(YFrameWindow *frame, int &lastX, int &lastY, int &x, int &y, int w, int h, int xiscreen = -1);
     int getNewWindowScreen(YFrameWindow *frame);
+    int getInputScreen(const char* subject);
     void cascadePlace(YArrange arrange);
-    void setWindows(YArrange arrange, YAction action);
+    void setWindows(YArrange arrange, YAction action, bool forDesktop = false);
 
     YArrange getWindowsToArrange(bool sticky = false, bool mini = false, bool full = false);
 
-    bool saveArrange(YArrange arrange);
-    void undoArrange();
+    bool saveArrange(YArrange arrange, bool forDesktop = false);
+    void undoArrange(int screen = -1);
     void arrangeIcons();
     void tileWindows(bool vertical);
     void arrangeWindows();
     void actionWindows(YAction action);
-    void toggleDesktop();
+    void toggleDesktop(int screen = -1);
     void cascadeWindows();
     void focusOverlap();
 
@@ -329,6 +330,7 @@ private:
         int x, y, w, h;
         long state;
         YFrameWindow *frame;
+        int screen; // monitor of a window hidden to show the desktop, else -1
     };
 
     bool ignoreOverride(Window win, const XWindowAttributes& attr, int* layer);

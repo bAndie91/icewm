@@ -239,6 +239,7 @@ void YWindowManager::grabKeys() {
     gKeySysHideAll.grab(win);
 
     gKeySysShowDesktop.grab(win);
+    gKeySysShowDesktopAllMonitors.grab(win);
     if (taskBar || showTaskBar) {
         gKeySysCollapseTaskBar.grab(win);
         gKeyTaskBarSwitchNext.grab(win);
@@ -587,7 +588,12 @@ bool YWindowManager::handleWMKey(const XKeyEvent& key, bool repeating) {
         }
     } else if (gKeySysShowDesktop == key) {
         XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
-        wmActionListener->actionPerformed(actionShowDesktop, 0);
+        toggleDesktop(getScreenCount() > 1 ? getInputScreen("show desktop")
+                                           : -1);
+        return true;
+    } else if (gKeySysShowDesktopAllMonitors == key) {
+        XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
+        toggleDesktop();
         return true;
     } else if (gKeySysCollapseTaskBar == key) {
         XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
@@ -799,7 +805,7 @@ void YWindowManager::handleClientMessage(const XClientMessageEvent &message) {
         else if (message.data.l[0] == True && !fShowingDesktop) {
             YArrange arrange = getWindowsToArrange(true, true, true);
             if (arrange) {
-                setWindows(arrange, actionMinimizeAll);
+                setWindows(arrange, actionMinimizeAll, true);
                 arrange.discard();
             }
             setShowingDesktop(true);
@@ -1633,8 +1639,8 @@ void YWindowManager::cascadePlace(YArrange arrange) {
     }
 }
 
-void YWindowManager::setWindows(YArrange arrange, YAction action) {
-    if (saveArrange(arrange) == false)
+void YWindowManager::setWindows(YArrange arrange, YAction action, bool forDesktop) {
+    if (saveArrange(arrange, forDesktop) == false)
         return;
 
     lockFocus();
@@ -1693,8 +1699,24 @@ int YWindowManager::getNewWindowScreen(YFrameWindow* frame) {
         }
     }
 
-    // The user is probably looking where they last used an input device:
-    // typing goes to the focused window, mouse activity to the pointer.
+    return getInputScreen(frame->getTitle().c_str());
+}
+
+// The monitor the user is probably looking at: where they last used an
+// input device. Typing goes to the focused window, mouse activity to the
+// pointer. This is the input rule of getNewWindowScreen(), also used for
+// actions that have no window to go by, such as hotkeys. `subject` only
+// labels the ICEWM_PLACEMENT_DEBUG output.
+int YWindowManager::getInputScreen(const char* subject) {
+    const int count = getScreenCount();
+    const bool dbg = YWMApp::placementDebug();
+    auto pick = [&](const char* why, int s) {
+        if (dbg)
+            fprintf(stderr, "placement: \"%s\" -> monitor %d (%s)\n",
+                    subject, s, why);
+        return s;
+    };
+
     if (dbg)
         fprintf(stderr, "placement: tracking=%d keyboard-newer=%d"
                 " click-screen-without-focus-change=%d focus=%s\n",
@@ -3477,14 +3499,29 @@ void YWindowManager::popupWindowListMenu(YWindow *owner, int x, int y) {
                           YPopupWindow::pfPopupMenu);
 }
 
+// Opens on the monitor the user is working on, not on the primary one: at
+// that monitor's own taskbar, or in its corner if it has no start button.
+//
+// The "!! fix" marker has been on this function since the initial import
+// (9de4b749, 2002) and was never explained; c78f01f0 (2003) only added the
+// owner argument. It most likely refers to the fallback: the root menu is
+// popped up unanchored at the corner (0,0), the top left, although KeySysMenu
+// is documented to open it in the lower left corner where the start button
+// would be, and without what the taskbar path does for its own button
+// (revealing an auto-hidden or collapsed bar, arming the button).
 void YWindowManager::popupStartMenu(YWindow *owner) { // !! fix
-    if (showTaskBar && taskBar && taskBarShowStartMenu)
-        taskBar->popupStartMenu();
-    else
-        rootMenu->popup(owner, nullptr, nullptr, 0, 0,
+    const bool multi = getScreenCount() > 1;
+    const int screen = multi ? getInputScreen("start menu") : -1;
+    TaskBar* bar = multi ? TaskBar::onScreen(screen) : taskBar;
+    if (showTaskBar && bar && taskBarShowStartMenu)
+        bar->popupStartMenu();
+    else {
+        YRect geo(multi ? getScreenGeometry(screen) : YRect());
+        rootMenu->popup(owner, nullptr, nullptr, geo.x(), geo.y(),
                         YPopupWindow::pfCanFlipVertical |
                         YPopupWindow::pfCanFlipHorizontal |
                         YPopupWindow::pfPopupMenu);
+    }
 }
 
 void YWindowManager::popupWindowListMenu(YWindow *owner) {
@@ -3662,33 +3699,61 @@ YArrange YWindowManager::getWindowsToArrange(bool all, bool mini, bool full)
     return YArrange(arrange, indexarr);
 }
 
-bool YWindowManager::saveArrange(YArrange arrange) {
-    if (arrange.size() != fArrangeCount || fArrangeInfo == nullptr) {
-        delete[] fArrangeInfo;
-        fArrangeCount = arrange.size();
-        fArrangeInfo = new WindowPosState[fArrangeCount];
+// Remember the state of the windows before they are rearranged. Windows
+// hidden to show the desktop are tagged with their monitor, and what was
+// saved for the other windows of that kind is kept, so the desktop of each
+// monitor can be shown and brought back alone as well as all together.
+bool YWindowManager::saveArrange(YArrange arrange, bool forDesktop) {
+    const bool perScreen = forDesktop && getScreenCount() > 1;
+    auto carried = [&](const WindowPosState& saved) {
+        if (!perScreen || saved.screen < 0 || saved.frame == nullptr)
+            return false;
+        for (YFrameWindow* frame : arrange)
+            if (frame == saved.frame)
+                return false;
+        return true;
+    };
+    int carry = 0;
+    for (int i = 0; fArrangeInfo && i < fArrangeCount; i++)
+        carry += carried(fArrangeInfo[i]);
+
+    const int count = carry + arrange.size();
+    WindowPosState* saved = new WindowPosState[count];
+    WindowPosState* info = saved;
+    for (int i = 0; fArrangeInfo && i < fArrangeCount; i++)
+        if (carried(fArrangeInfo[i]))
+            *info++ = fArrangeInfo[i];
+    for (YFrameWindow* frame : arrange) {
+        info->x = frame->x();
+        info->y = frame->y();
+        info->w = frame->width();
+        info->h = frame->height();
+        info->state = frame->getState();
+        info->frame = frame;
+        info->screen = perScreen ? frame->getScreen() : -1;
+        info++;
     }
-    if (fArrangeInfo) {
-        WindowPosState* info = fArrangeInfo;
-        for (YFrameWindow* frame : arrange) {
-            info->x = frame->x();
-            info->y = frame->y();
-            info->w = frame->width();
-            info->h = frame->height();
-            info->state = frame->getState();
-            info->frame = frame;
-            info++;
-        }
-    }
+    delete[] fArrangeInfo;
+    fArrangeInfo = saved;
+    fArrangeCount = count;
     setShowingDesktop(false);
     return 0 < fArrangeCount;
 }
 
-void YWindowManager::undoArrange() {
+// Restore the saved window states: all of them, or only those of the
+// windows hidden by show desktop on the given monitor.
+void YWindowManager::undoArrange(int screen) {
+    bool shown = false;
     if (fArrangeInfo && 0 < fArrangeCount) {
         lockFocus();
+        int left = 0;
         for (int i = 0; i < fArrangeCount; i++) {
             WindowPosState info(fArrangeInfo[i]);
+            if (screen >= 0 && info.screen != screen) {
+                fArrangeInfo[left++] = info;
+                shown |= 0 <= info.screen;
+                continue;
+            }
             YFrameWindow* f = info.frame;
             if (f && (f->getState() & WIN_STATE_ALL) != info.state) {
                 f->setState(WIN_STATE_ALL, info.state);
@@ -3699,12 +3764,14 @@ void YWindowManager::undoArrange() {
                 f->setNormalGeometryOuter(info.x, info.y, info.w, info.h);
             }
         }
-        delete [] fArrangeInfo; fArrangeInfo = nullptr;
-        fArrangeCount = 0;
+        fArrangeCount = left;
+        if (left == 0) {
+            delete [] fArrangeInfo; fArrangeInfo = nullptr;
+        }
         unlockFocus();
         focusTopWindow();
     }
-    setShowingDesktop(false);
+    setShowingDesktop(shown);
 }
 
 void YWindowManager::tileWindows(bool vertical) {
@@ -3740,16 +3807,31 @@ void YWindowManager::actionWindows(YAction action) {
     }
 }
 
-void YWindowManager::toggleDesktop() {
+// Minimize the windows to show the desktop, or bring them back when there
+// are none left to minimize. With a monitor (screen >= 0) only the windows
+// of that monitor are concerned, else those of all monitors: one window
+// left anywhere means the desktop is not shown yet.
+void YWindowManager::toggleDesktop(int screen) {
+    if (getScreenCount() < 2)
+        screen = -1;
     YArrange arrange = getWindowsToArrange(true, true, true);
+    if (0 <= screen) {
+        for (int i = arrange.size(); --i >= 0; )
+            if (screen != arrange[i]->getScreen())
+                arrange.drop(i);
+    }
     if (arrange) {
-        setWindows(arrange, actionMinimizeAll);
+        setWindows(arrange, actionMinimizeAll, true);
         setShowingDesktop(true);
         arrange.discard();
     } else {
-        undoArrange();
-        setShowingDesktop(false);
+        arrange.discard();
+        undoArrange(screen);
     }
+    // Hiding or restoring the windows moved the focus, perhaps to another
+    // monitor; the next toggle must still find this one.
+    if (0 <= screen && wmapp)
+        wmapp->noteScreenActivity(screen);
 }
 
 void YWindowManager::cascadeWindows() {

@@ -305,6 +305,13 @@ bool TaskBar::windowTrayRequestDockAny(Window w) {
     return false;
 }
 
+TaskBar* TaskBar::onScreen(int screen) {
+    for (int i = 0; i < taskBars.getCount(); ++i)
+        if (taskBars[i]->fScreen == screen)
+            return taskBars[i];
+    return nullptr;
+}
+
 TaskBar* TaskBar::whichTaskBar(const YFrameClient* client) {
     for (int i = 0; i < taskBars.getCount(); ++i)
         if (static_cast<const YFrameClient*>(taskBars[i]) == client)
@@ -1203,7 +1210,11 @@ void TaskBar::handleClientMessage(const XClientMessageEvent& message) {
 }
 
 void TaskBar::actionPerformed(YAction action, unsigned int modifiers) {
-    wmActionListener->actionPerformed(action, modifiers);
+    // The show desktop button only concerns the monitor of its own bar.
+    if (action == actionShowDesktop)
+        manager->toggleDesktop(fScreen);
+    else
+        wmActionListener->actionPerformed(action, modifiers);
 }
 
 void TaskBar::handleCollapseButton() {

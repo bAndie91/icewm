@@ -96,6 +96,7 @@ extern WMKey gKeySysMinimizeAll;
 extern WMKey gKeySysHideAll;
 extern WMKey gKeySysUndoArrange;
 extern WMKey gKeySysShowDesktop;
+extern WMKey gKeySysShowDesktopAllMonitors;
 extern WMKey gKeySysCollapseTaskBar;
 
 // vim: set sw=4 ts=4 et:
