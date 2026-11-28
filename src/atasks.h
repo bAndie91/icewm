@@ -79,6 +79,9 @@ public:
     bool flashing() const { return fFlashing; }
     int getOrder() const;
     int getCount() const;
+    void saveOrder(YArray<Atom>& ids) const;
+    int savedRank(const Atom* ids, int count) const;
+    void restoreOrder(const Atom* ids, int count);
 
     TaskBarApp* getNextShown(TaskBarApp* tapp) const;
     TaskBarApp* getPrevShown(TaskBarApp* tapp) const;
@@ -153,6 +156,11 @@ public:
 
     int grouping() const { return fTaskGrouping; }
     void regroup();
+
+    // Remember the button order as a count followed by the client windows
+    // in button order, and put the buttons back in such an order.
+    void saveOrder(YArray<Atom>& ids) const;
+    void restoreOrder(const Atom* ids, int count);
 
 private:
     IAppletContainer* fTaskBar;

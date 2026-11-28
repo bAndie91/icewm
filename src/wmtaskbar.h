@@ -114,6 +114,16 @@ public:
     static void detachDesktopTrayAll();
     static bool windowTrayRequestDockAny(Window w);
 
+    // Keep the task buttons in place across restarts, crashes and a rebuild
+    // of the bars. The button order of every monitor is kept up to date in
+    // the _ICEWM_TASK_ORDER root window property: saveTaskOrder() rewrites
+    // it when the order changed, restoreTaskOrder() applies it once the bars
+    // have their buttons, and holdTaskOrder() stops saving until then.
+    // Windows that are gone are skipped, new ones go last.
+    static void saveTaskOrder();
+    static void restoreTaskOrder();
+    static void holdTaskOrder();
+
     // Hotplug support (Piece 5). The bars are created for a particular
     // monitor layout: how many bars, which screen is primary, and which
     // screen each pinned singleton applet resolved to. recordSignature()
@@ -205,6 +215,7 @@ private:
 
 private:
     int fScreen;
+    Atom fMonitor;  // name of the monitor, as it keys the saved task order
     YSurface fSurface;
     TaskPane *fTasks;
 

@@ -1371,6 +1371,7 @@ void YWindowManager::unmanageClients() {
     setWmState(wmSHUTDOWN);
     lockWorkArea();
     TaskBar::detachDesktopTrayAll();
+    TaskBar::saveTaskOrder();
     setFocus(nullptr);
 
     YArray<Atom> tabbed;

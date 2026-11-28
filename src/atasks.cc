@@ -9,6 +9,7 @@
 #include "wmclient.h"
 #include "wpixmaps.h"
 #include "ymenuitem.h"
+#include "wmtaskbar.h"
 
 static YColorName normalTaskBarAppFg(&clrNormalTaskBarAppText);
 static YColorName normalTaskBarAppBg(&clrNormalTaskBarApp);
@@ -165,6 +166,61 @@ int TaskButton::getCount() const {
         count = (fActive != nullptr);
     }
     return count;
+}
+
+// Index in a saved window order of a frame's first client, or count if the
+// frame has none there. Equal ranks keep their relative order when sorting.
+static int savedRank(ClientData* frame, const Atom* ids, int count) {
+    int rank = count;
+    for (YFrameClient* client : frame->clients()) {
+        for (int i = 0; i < rank; ++i) {
+            if (Window(ids[i]) == client->handle()) {
+                rank = i;
+            }
+        }
+    }
+    return rank;
+}
+
+static void saveClients(ClientData* frame, YArray<Atom>& ids) {
+    for (YFrameClient* client : frame->clients()) {
+        ids += client->handle();
+    }
+}
+
+void TaskButton::saveOrder(YArray<Atom>& ids) const {
+    if (grouping()) {
+        for (TaskBarApp* app : fGroup) {
+            saveClients(app->getFrame(), ids);
+        }
+    }
+    else if (fActive) {
+        saveClients(fActive->getFrame(), ids);
+    }
+}
+
+int TaskButton::savedRank(const Atom* ids, int count) const {
+    int rank = count;
+    if (grouping()) {
+        for (TaskBarApp* app : fGroup) {
+            rank = min(rank, ::savedRank(app->getFrame(), ids, count));
+        }
+    }
+    else if (fActive) {
+        rank = ::savedRank(fActive->getFrame(), ids, count);
+    }
+    return rank;
+}
+
+void TaskButton::restoreOrder(const Atom* ids, int count) {
+    for (int i = 1; i < fGroup.getCount(); ++i) {
+        for (int k = i; k > 0; --k) {
+            if (::savedRank(fGroup[k]->getFrame(), ids, count) >=
+                ::savedRank(fGroup[k - 1]->getFrame(), ids, count))
+                break;
+            fGroup.swap(k, k - 1);
+        }
+    }
 }
 
 void TaskButton::addApp(TaskBarApp* tapp) {
@@ -1107,12 +1163,52 @@ void TaskPane::regroup() {
     }
 }
 
+void TaskPane::saveOrder(YArray<Atom>& ids) const {
+    const int start = ids.getCount();
+    ids += 0;
+    for (TaskButton* button : fTasks) {
+        button->saveOrder(ids);
+    }
+    ids[start] = ids.getCount() - start - 1;
+}
+
+void TaskPane::restoreOrder(const Atom* ids, int count) {
+    if (count <= 0)
+        return;
+
+    // Stable insertion sorts: windows unknown to the saved order stay after
+    // the known ones in their current order.
+    for (int i = 1; i < fTasks.getCount(); ++i) {
+        for (int k = i; k > 0; --k) {
+            if (fTasks[k]->savedRank(ids, count) >=
+                fTasks[k - 1]->savedRank(ids, count))
+                break;
+            fTasks.swap(k, k - 1);
+        }
+    }
+    for (int i = 1; i < fApps.getCount(); ++i) {
+        for (int k = i; k > 0; --k) {
+            if (::savedRank(fApps[k]->getFrame(), ids, count) >=
+                ::savedRank(fApps[k - 1]->getFrame(), ids, count))
+                break;
+            fApps.swap(k, k - 1);
+        }
+    }
+    for (TaskButton* button : fTasks) {
+        button->restoreOrder(ids, count);
+    }
+    relayout(true);
+}
+
 void TaskPane::relayoutNow(bool force) {
     if (fTaskGrouping != taskBarTaskGrouping && !dragging())
         regroup();
 
     if (!fNeedRelayout && !force)
         return ;
+
+    if (manager->isRunning())
+        TaskBar::saveTaskOrder();
 
     fNeedRelayout = false;
     if (fRelayoutTimer)

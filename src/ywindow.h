@@ -397,6 +397,9 @@ public:
     int screenFromDescriptor(const char* descriptor, int fallback);
     // Resolve one list entry; returns -1 if it names no existing monitor.
     int screenFromSingleDescriptor(const char* descriptor);
+    // The XRandR output name currently driving a screen. Returns false
+    // (and leaves name alone) if there is none, e.g. without XRandR.
+    bool screenName(int screen, char* name, size_t size);
 
     int getScreenCount() const { return xiInfo.getCount(); }
 

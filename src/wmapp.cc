@@ -2150,6 +2150,7 @@ void YWMApp::createTaskBar() {
         for (YFrameIter frame = manager->focusedIterator(); ++frame; ) {
             frame->updateAppStatus();
         }
+        TaskBar::restoreTaskOrder();
     }
 }
 
@@ -2159,6 +2160,7 @@ bool YWMApp::rebuildTaskBarsIfNeeded() {
 
     // Task/tray buttons belong to the bars' panes, so take them off every
     // frame first; createTaskBar() re-adds them for the new bars.
+    TaskBar::holdTaskOrder();
     for (YFrameIter frame = manager->focusedIterator(); ++frame; )
         frame->removeAppStatus();
 

@@ -2093,6 +2093,32 @@ int YDesktop::screenFromSingleDescriptor(const char* descriptor) {
     return -1;
 }
 
+bool YDesktop::screenName(int screen, char* name, size_t size) {
+    bool found = false;
+#ifdef CONFIG_XRANDR
+    if (xrandr.supported && !xrrDisable && inrange(screen, 0, xiInfo.getCount() - 1)) {
+        XRRScreenResources* xrrsr =
+            XRRGetScreenResourcesCurrent(xapp->display(), handle());
+        for (int i = 0; xrrsr && !found && i < xrrsr->noutput; i++) {
+            XRROutputInfo* oinfo =
+                XRRGetOutputInfo(xapp->display(), xrrsr, xrrsr->outputs[i]);
+            if (oinfo) {
+                if (oinfo->name && oinfo->crtc &&
+                    int(oinfo->crtc) == xiInfo[screen].screen_number)
+                {
+                    snprintf(name, size, "%s", oinfo->name);
+                    found = true;
+                }
+                XRRFreeOutputInfo(oinfo);
+            }
+        }
+        if (xrrsr)
+            XRRFreeScreenResources(xrrsr);
+    }
+#endif
+    return found;
+}
+
 int YDesktop::screenFromDescriptor(const char* descriptor, int fallback) {
     if (isEmpty(descriptor))
         return fallback;

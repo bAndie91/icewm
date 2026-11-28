@@ -109,9 +109,18 @@ bool EdgeTrigger::handleTimer(YTimer *t) {
     return fTaskBar->autoTimer(fHideOrShow);
 }
 
+// Monitors are told apart by the name of their XRandR output, or else by index.
+static Atom monitorAtom(int screen) {
+    char name[128];
+    if (desktop->screenName(screen, name, sizeof name) == false)
+        snprintf(name, sizeof name, "screen%d", screen);
+    return xapp->atom(name);
+}
+
 TaskBar::TaskBar(IApp *app, YWindow *aParent, YActionListener *wmActionListener, YSMListener *smActionListener, int screen):
     YFrameClient(aParent, nullptr, None),
     fScreen(screen),
+    fMonitor(monitorAtom(screen)),
     fSurface(taskBarBg, taskbackPixmap, taskbackPixbuf),
     fTasks(nullptr),
     fCollapseButton(nullptr),
@@ -291,6 +300,95 @@ void TaskBar::showAddressBarOnHost() {
         host = taskBar;
     if (host)
         host->showAddressBar();
+}
+
+// The saved task order is a list of records, one per monitor: the atom of
+// the monitor's name, the number of windows and the windows in button order.
+static YArray<Atom> taskOrderSaved;
+static bool taskOrderReady;
+
+// Find the next well formed record at `at` and move past it.
+static bool nextOrder(const YArray<Atom>& order, int& at, int& count) {
+    if (at + 2 > order.getCount())
+        return false;
+    count = int(order[at + 1]);
+    if (count < 0 || count > order.getCount() - at - 2)
+        return false;
+    at += 2;
+    return true;
+}
+
+static bool sameOrder(const YArray<Atom>& one, const YArray<Atom>& two) {
+    if (one.getCount() != two.getCount())
+        return false;
+    for (int i = 0; i < one.getCount(); ++i)
+        if (one[i] != two[i])
+            return false;
+    return true;
+}
+
+void TaskBar::saveTaskOrder() {
+    if (taskOrderReady == false)
+        return;
+
+    YArray<Atom> order;
+    for (int i = 0; i < taskBars.getCount(); ++i) {
+        if (taskBars[i]->taskPane()) {
+            order += taskBars[i]->fMonitor;
+            taskBars[i]->taskPane()->saveOrder(order);
+        }
+    }
+
+    // Keep the order of monitors that are gone for when they come back.
+    const int mine = order.getCount();
+    for (int at = 0, count; nextOrder(taskOrderSaved, at, count); at += count) {
+        bool present = false;
+        for (int k = 0; k < mine && !present; k += 2 + int(order[k + 1]))
+            present = (order[k] == taskOrderSaved[at - 2]);
+        if (present == false) {
+            for (int k = at - 2; k < at + count; ++k)
+                order += taskOrderSaved[k];
+        }
+    }
+
+    if (sameOrder(order, taskOrderSaved) == false) {
+        if (order.nonempty()) {
+            desktop->setProperty(_XA_ICEWM_TASK_ORDER, XA_CARDINAL,
+                                 &*order, order.getCount());
+        }
+        taskOrderSaved.swap(order);
+    }
+}
+
+void TaskBar::restoreTaskOrder() {
+    taskOrderSaved.clear();
+    YProperty prop(desktop, _XA_ICEWM_TASK_ORDER, F32, 8192, XA_CARDINAL);
+    for (int i = 0; prop && i < int(prop.size()); ++i) {
+        taskOrderSaved += Atom(prop[i]);
+    }
+
+    // A monitor without a record starts with the one of the first bar.
+    for (int i = 0; i < taskBars.getCount(); ++i) {
+        TaskBar* bar = taskBars[i];
+        int found = -1, first = -1, count = 0;
+        for (int at = 0; nextOrder(taskOrderSaved, at, count); at += count) {
+            if (first < 0)
+                first = at;
+            if (found < 0 && taskOrderSaved[at - 2] == bar->fMonitor)
+                found = at;
+        }
+        if (found < 0)
+            found = first;
+        if (found >= 0 && bar->taskPane()) {
+            count = int(taskOrderSaved[found - 1]);
+            bar->taskPane()->restoreOrder(&taskOrderSaved[found], count);
+        }
+    }
+    taskOrderReady = true;
+}
+
+void TaskBar::holdTaskOrder() {
+    taskOrderReady = false;
 }
 
 void TaskBar::detachDesktopTrayAll() {
