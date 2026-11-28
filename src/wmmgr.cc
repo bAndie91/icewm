@@ -3844,8 +3844,10 @@ void YWindowManager::cascadeWindows() {
 }
 
 bool YWindowManager::haveClients() {
+    // A frame without a client is being destroyed (its client is gone, but
+    // e.g. its kill dialog is still being deleted), so it holds nothing up.
     for (YFrameWindow * f(topLayer()); f ; f = f->nextLayer())
-        if (f->canClose() && f->client()->adopted())
+        if (f->canClose() && f->client() && f->client()->adopted())
             return true;
 
     return false;
