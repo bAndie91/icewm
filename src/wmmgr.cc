@@ -798,18 +798,10 @@ void YWindowManager::handleClientMessage(const XClientMessageEvent &message) {
     }
     if (message.message_type == _XA_NET_SHOWING_DESKTOP) {
         MSG(("ClientMessage: _NET_SHOWING_DESKTOP => %ld", message.data.l[0]));
-        if (message.data.l[0] == 0 && fShowingDesktop) {
-            undoArrange();
-            setShowingDesktop(false);
-        }
-        else if (message.data.l[0] == True && !fShowingDesktop) {
-            YArrange arrange = getWindowsToArrange(true, true, true);
-            if (arrange) {
-                setWindows(arrange, actionMinimizeAll, true);
-                arrange.discard();
-            }
-            setShowingDesktop(true);
-        }
+        if (message.data.l[0] == 0)
+            restoreDesktop(-1);
+        else if (message.data.l[0] == True)
+            hideDesktop(-1);
         return;
     }
     if (message.message_type == _XA_NET_REQUEST_FRAME_EXTENTS) {
@@ -3050,6 +3042,24 @@ void YWindowManager::setShowingDesktop(bool setting) {
     }
 }
 
+// _NET_SHOWING_DESKTOP only mirrors the windows, nothing reads it back: the
+// desktop is shown when no window is left on screen on any monitor and at
+// least one was minimized. Show desktop and minimizing by hand both end up
+// here, so the property is the same either way.
+void YWindowManager::updateShowingDesktop() {
+    if (notRunning())
+        return;
+    bool showing = false;
+    YArrange left = getDesktopWindows(-1, false);
+    if (!left) {
+        YArrange back = getDesktopWindows(-1, true);
+        showing = bool(back);
+        back.discard();
+    }
+    left.discard();
+    setShowingDesktop(showing);
+}
+
 void YWindowManager::updateTaskBarNames() {
     if (taskBar) {
         TaskBar::workspacesRelabelButtonsAll();
@@ -3737,14 +3747,17 @@ bool YWindowManager::saveArrange(YArrange arrange, bool forDesktop) {
     delete[] fArrangeInfo;
     fArrangeInfo = saved;
     fArrangeCount = count;
-    setShowingDesktop(false);
     return 0 < fArrangeCount;
 }
 
 // Restore the saved window states: all of them, or only those of the
-// windows hidden by show desktop on the given monitor.
-void YWindowManager::undoArrange(int screen) {
-    bool shown = false;
+// windows hidden by show desktop on the given monitor. Show desktop only
+// minimizes, so with `hidden` the windows that are still minimized are just
+// shown again, where they are now. The others were closed or brought back
+// by hand since: their saved state is out of date and forgotten, except what
+// tile, cascade and the like saved. Returns whether a window was restored.
+bool YWindowManager::undoArrange(int screen, bool hidden) {
+    bool restored = false;
     if (fArrangeInfo && 0 < fArrangeCount) {
         lockFocus();
         int left = 0;
@@ -3752,10 +3765,19 @@ void YWindowManager::undoArrange(int screen) {
             WindowPosState info(fArrangeInfo[i]);
             if (screen >= 0 && info.screen != screen) {
                 fArrangeInfo[left++] = info;
-                shown |= 0 <= info.screen;
                 continue;
             }
             YFrameWindow* f = info.frame;
+            if (hidden) {
+                if (f && f->isMinimized()) {
+                    f->setState(WinStateMinimized, None);
+                    restored = true;
+                }
+                else if (f && info.screen < 0) {
+                    fArrangeInfo[left++] = info;
+                }
+                continue;
+            }
             if (f && (f->getState() & WIN_STATE_ALL) != info.state) {
                 f->setState(WIN_STATE_ALL, info.state);
             }
@@ -3764,6 +3786,7 @@ void YWindowManager::undoArrange(int screen) {
             } else if (f) {
                 f->setNormalGeometryOuter(info.x, info.y, info.w, info.h);
             }
+            restored |= f != nullptr;
         }
         fArrangeCount = left;
         if (left == 0) {
@@ -3772,7 +3795,7 @@ void YWindowManager::undoArrange(int screen) {
         unlockFocus();
         focusTopWindow();
     }
-    setShowingDesktop(shown);
+    return restored;
 }
 
 void YWindowManager::tileWindows(bool vertical) {
@@ -3808,27 +3831,78 @@ void YWindowManager::actionWindows(YAction action) {
     }
 }
 
-// Minimize the windows to show the desktop, or bring them back when there
-// are none left to minimize. With a monitor (screen >= 0) only the windows
-// of that monitor are concerned, else those of all monitors: one window
-// left anywhere means the desktop is not shown yet.
+// The windows that show desktop works on: top-level windows of the current
+// workspace that can be minimized, on the given monitor (on any monitor if
+// screen < 0). Those still on screen, or those that are minimized.
+YArrange YWindowManager::getDesktopWindows(int screen, bool minimized) {
+    YArrange arrange(nullptr, 0);
+    if (minimized == false) {
+        arrange = getWindowsToArrange(true, true, true);
+        if (0 <= screen) {
+            for (int i = arrange.size(); --i >= 0; )
+                if (screen != arrange[i]->getScreen())
+                    arrange.drop(i);
+        }
+        return arrange;
+    }
+
+    const int capacity = focusedCount();
+    YFrameWindow** found = new YFrameWindow*[capacity + 1];
+    int count = 0;
+    for (YFrameIter f = focusedIterator(); ++f && count < capacity; ) {
+        if (f->isManaged() && f->isMinimized() && f->owner() == nullptr &&
+            f->visibleNow() && f->canMinimize() &&
+            (screen < 0 || f->getScreen() == screen))
+        {
+            found[count++] = f;
+        }
+    }
+    found[count] = nullptr;
+    if (count == 0) {
+        delete[] found;
+        found = nullptr;
+    }
+    return YArrange(found, count);
+}
+
+// Minimize the windows left on screen. Returns false if there were none.
+bool YWindowManager::hideDesktop(int screen) {
+    YArrange arrange = getDesktopWindows(screen, false);
+    const bool hide = arrange;
+    if (hide)
+        setWindows(arrange, actionMinimizeAll, true);
+    arrange.discard();
+    return hide;
+}
+
+// Bring back what show desktop minimized. When it remembers nothing of the
+// monitor (all monitors if screen < 0), the windows were minimized one by
+// one, and a desktop that has no window left on screen counts as shown all
+// the same: then all minimized windows come back.
+void YWindowManager::restoreDesktop(int screen) {
+    if (undoArrange(screen, true))
+        return;
+    YArrange onScreen = getDesktopWindows(screen, false);
+    YArrange minimized = getDesktopWindows(screen, true);
+    if (minimized && !onScreen) {
+        lockFocus();
+        for (YFrameWindow* f : minimized)
+            f->setState(WinStateMinimized, None);
+        unlockFocus();
+        focusTopWindow();
+    }
+    minimized.discard();
+    onScreen.discard();
+}
+
+// Show the desktop or bring the windows back, as the windows on screen tell:
+// the desktop of a monitor (all monitors if screen < 0) is shown when none
+// is left, so one window left anywhere means the desktop is not shown yet.
 void YWindowManager::toggleDesktop(int screen) {
     if (getScreenCount() < 2)
         screen = -1;
-    YArrange arrange = getWindowsToArrange(true, true, true);
-    if (0 <= screen) {
-        for (int i = arrange.size(); --i >= 0; )
-            if (screen != arrange[i]->getScreen())
-                arrange.drop(i);
-    }
-    if (arrange) {
-        setWindows(arrange, actionMinimizeAll, true);
-        setShowingDesktop(true);
-        arrange.discard();
-    } else {
-        arrange.discard();
-        undoArrange(screen);
-    }
+    if (hideDesktop(screen) == false)
+        restoreDesktop(screen);
     // Hiding or restoring the windows moved the focus, perhaps to another
     // monitor; the next toggle must still find this one.
     if (0 <= screen && wmapp)

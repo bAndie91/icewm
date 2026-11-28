@@ -3646,6 +3646,9 @@ void YFrameWindow::setState(int mask, int state) {
     {
         updateTaskBar();
     }
+    if (flip & WinStateMinimized) {
+        manager->updateShowingDesktop();
+    }
     if (flip & WinStateUnmapped) {
         layoutResizeIndicators();
         if (taskBar)

@@ -1180,6 +1180,10 @@ windows of the monitor where the user is working are unmapped, chosen as
 for B<KeySysMenu>. The show desktop button of a task bar likewise acts on
 the monitor of that task bar.
 
+The desktop counts as shown when no window is left on it, however the
+windows got minimized. The key then brings back the windows it unmapped
+before, or, if there are none, all minimized windows of the monitor.
+
 =item B<KeySysShowDesktopAllMonitors>=C<Alt+Ctrl+Shift+d>
 
 Unmaps all windows of all monitors to show the desktop. As long as any

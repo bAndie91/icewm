@@ -194,6 +194,7 @@ public:
 
     void setShowingDesktop();
     void setShowingDesktop(bool setting);
+    void updateShowingDesktop();
 
     void updateTaskBarNames();
     void updateMoveMenu();
@@ -248,9 +249,12 @@ public:
     void setWindows(YArrange arrange, YAction action, bool forDesktop = false);
 
     YArrange getWindowsToArrange(bool sticky = false, bool mini = false, bool full = false);
+    YArrange getDesktopWindows(int screen, bool minimized);
 
     bool saveArrange(YArrange arrange, bool forDesktop = false);
-    void undoArrange(int screen = -1);
+    bool undoArrange(int screen = -1, bool hidden = false);
+    bool hideDesktop(int screen);
+    void restoreDesktop(int screen);
     void arrangeIcons();
     void tileWindows(bool vertical);
     void arrangeWindows();
