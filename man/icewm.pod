@@ -1246,6 +1246,7 @@ You can control windows by a modified mouse button press:
 =item B<MouseWinMove>=C<Alt+Pointer_Button1>
 
 Moves the window under the mouse over the screen.
+Holding Ctrl while dragging raises the window without focusing it.
 
 =item B<MouseWinSize>=C<Alt+Pointer_Button3>
 

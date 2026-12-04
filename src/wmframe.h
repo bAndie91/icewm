@@ -461,6 +461,7 @@ private:
     int buttonDownX, buttonDownY;
     int grabX, grabY;
     bool movingWindow, sizingWindow;
+    bool moveRaised;
     int origX, origY, origW, origH;
 
     Window topSide, leftSide, rightSide, bottomSide;

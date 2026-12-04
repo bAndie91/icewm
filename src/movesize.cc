@@ -447,6 +447,7 @@ void YFrameWindow::outlineMove() {
     int xx(x()), yy(y()), ww(width()), hh(height());
     const bool maxi = isMaximizedAny();
     int scr = getScreen();
+    bool raise = false;
 
     XGrabServer(xapp->display());
 
@@ -478,6 +479,9 @@ void YFrameWindow::outlineMove() {
 
             case MotionNotify: {
                 int const ox(xx), oy(yy), ow(ww), oh(hh);
+
+                if (hasbit(xev.xmotion.state, ControlMask))
+                    raise = true;
 
                 if (maxi) {
                     // show where the window would land: maximized on the
@@ -514,6 +518,10 @@ void YFrameWindow::outlineMove() {
     else
         moveWindow(xx, yy);
     XUngrabServer(xapp->display());
+
+    // Holding Ctrl while dragging raises the window, without focusing it.
+    if (raise && state == MoveAccept)
+        wmRaise();
 }
 
 void YFrameWindow::outlineResize() {
@@ -901,6 +909,7 @@ void YFrameWindow::startMoveSize(bool doMove, bool byMouse,
     origH = height();
     buttonDownX = 0;
     buttonDownY = 0;
+    moveRaised = false;
 
     if (doMove && grabX == 0 && grabY == 0) {
         buttonDownX = mouseXroot;
@@ -1226,6 +1235,12 @@ void YFrameWindow::handleMotion(const XMotionEvent &motion) {
 
         handleMoveMouse(motion, newX, newY);
         moveWindow(newX, newY);
+
+        // Holding Ctrl while dragging raises the window, without focusing it.
+        if (hasbit(motion.state, ControlMask) && !moveRaised) {
+            moveRaised = true;
+            wmRaise();
+        }
     }
     else {
         YWindow::handleMotion(motion);

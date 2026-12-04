@@ -58,6 +58,7 @@ YFrameWindow::YFrameWindow(
     fPopupActive(nullptr),
     movingWindow(false),
     sizingWindow(false),
+    moveRaised(false),
     origX(0),
     origY(0),
     origW(0),
