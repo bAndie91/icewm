@@ -600,20 +600,16 @@ bool YWindowManager::handleWMKey(const XKeyEvent& key, bool repeating) {
         wmActionListener->actionPerformed(actionCollapseTaskbar, 0);
         return true;
     } else if (gKeyTaskBarSwitchPrev == key) {
-        if (taskBar)
-            taskBar->switchToPrev();
+        TaskBar::switchToPrev();
         return true;
     } else if (gKeyTaskBarSwitchNext == key) {
-        if (taskBar)
-            taskBar->switchToNext();
+        TaskBar::switchToNext();
         return true;
     } else if (gKeyTaskBarMovePrev == key) {
-        if (taskBar)
-            taskBar->movePrev();
+        TaskBar::movePrev();
         return true;
     } else if (gKeyTaskBarMoveNext == key) {
-        if (taskBar)
-            taskBar->moveNext();
+        TaskBar::moveNext();
         return true;
     } else if (gKeySysKeyboardNext == key) {
         if (configKeyboards.nonempty())

@@ -133,6 +133,9 @@ public:
     TaskBarApp* successor(TaskBarApp* tapp);
     TaskButton* getActiveButton();
 
+    // Append the windows of all shown buttons in button order.
+    void collectShown(YArray<TaskBarApp*>& apps);
+
     static unsigned maxHeight();
     void relayout(bool force = false);
     void relayoutNow(bool force = false);

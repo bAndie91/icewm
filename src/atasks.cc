@@ -1053,6 +1053,18 @@ TaskBarApp* TaskPane::getActiveApp() {
     return findApp(manager->getFocused());
 }
 
+void TaskPane::collectShown(YArray<TaskBarApp*>& apps) {
+    for (IterTask task = fTasks.iterator(); ++task; ) {
+        if (task->getShown()) {
+            for (TaskBarApp* app = task->getNextShown(nullptr);
+                 app; app = task->getNextShown(app))
+            {
+                apps.append(app);
+            }
+        }
+    }
+}
+
 TaskButton* TaskPane::getActiveButton() {
     TaskBarApp* tapp = getActiveApp();
     return tapp ? tapp->button() : nullptr;

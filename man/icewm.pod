@@ -1196,21 +1196,26 @@ Hides the task bar.
 
 =item B<KeyTaskBarSwitchNext>=C<undefined>
 
-Switches to the next window in the task bar.
+Switches to the next window in the task bar. With a task bar on every
+monitor this follows the monitors from left to right (then top to bottom),
+and on each monitor the order of its task buttons: from the current window
+to the next one on its monitor, then to the first window of the next
+monitor, and so on around to where it started.
 
 =item B<KeyTaskBarSwitchPrev>=C<undefined>
 
-Switches to the previous window in the task bar.
+Switches to the previous window in the task bar, the other way around
+than B<KeyTaskBarSwitchNext>.
 
 =item B<KeyTaskBarMoveNext>=C<undefined>
 
 Moves the task bar button of the current window
-right.
+right, on the task bar of the monitor the window is on.
 
 =item B<KeyTaskBarMovePrev>=C<undefined>
 
 Moves the task bar button of the current window
-left.
+left, on the task bar of the monitor the window is on.
 
 =item B<KeySysWinListMenu>=C<undefined>
 

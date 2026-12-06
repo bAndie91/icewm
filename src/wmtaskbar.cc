@@ -1468,24 +1468,76 @@ bool TaskBar::windowTrayRequestDock(Window w) {
     return false;
 }
 
+// The bar that lists a window: the bar of the monitor the window is on, or
+// the primary bar when that monitor has none (as with a single bar).
+TaskBar* TaskBar::barOfWindow(ClientData* data) {
+    YFrameWindow* frame = dynamic_cast<YFrameWindow*>(data);
+    TaskBar* bar = frame ? onScreen(frame->getScreen()) : nullptr;
+    return bar ? bar : taskBar;
+}
+
+// Is the monitor of bar `a` before the one of bar `b`: left to right,
+// then top to bottom.
+static bool monitorBefore(const TaskBar* a, const TaskBar* b) {
+    const YRect ra(desktop->getScreenGeometry(a->screen()));
+    const YRect rb(desktop->getScreenGeometry(b->screen()));
+    return ra.x() != rb.x() ? ra.x() < rb.x() : ra.y() < rb.y();
+}
+
+// The windows of all bars in switching order, each one once.
+void TaskBar::collectWindowCycle(YArray<TaskBarApp*>& cycle) {
+    YArray<TaskBar*> bars;
+    for (int i = 0; i < taskBars.getCount(); ++i) {
+        TaskBar* bar = taskBars[i];
+        int at = bars.getCount();
+        while (at > 0 && monitorBefore(bar, bars[at - 1]))
+            --at;
+        bars.insert(at, bar);
+    }
+    for (int i = 0; i < bars.getCount(); ++i) {
+        if (bars[i]->taskPane() == nullptr)
+            continue;
+        YArray<TaskBarApp*> apps;
+        bars[i]->taskPane()->collectShown(apps);
+        for (int k = 0; k < apps.getCount(); ++k)
+            if (barOfWindow(apps[k]->getFrame()) == bars[i])
+                cycle.append(apps[k]);
+    }
+}
+
+void TaskBar::switchWindow(int step) {
+    ClientData* focused = manager->getFocused();
+    YArray<TaskBarApp*> cycle;
+    collectWindowCycle(cycle);
+    const int count = cycle.getCount();
+    for (int i = 0; i < count; ++i) {
+        if (cycle[i]->getFrame() == focused) {
+            TaskBarApp* app = cycle[(i + step + count) % count];
+            if (app != cycle[i])
+                app->activate();
+            break;
+        }
+    }
+}
+
 void TaskBar::switchToPrev() {
-    if (taskPane())
-        taskPane()->switchToPrev();
+    switchWindow(-1);
 }
 
 void TaskBar::switchToNext() {
-    if (taskPane())
-        taskPane()->switchToNext();
+    switchWindow(+1);
 }
 
 void TaskBar::movePrev() {
-    if (taskPane())
-        taskPane()->movePrev();
+    TaskBar* bar = barOfWindow(manager->getFocused());
+    if (bar && bar->taskPane())
+        bar->taskPane()->movePrev();
 }
 
 void TaskBar::moveNext() {
-    if (taskPane())
-        taskPane()->moveNext();
+    TaskBar* bar = barOfWindow(manager->getFocused());
+    if (bar && bar->taskPane())
+        bar->taskPane()->moveNext();
 }
 
 void TaskBar::refresh() {

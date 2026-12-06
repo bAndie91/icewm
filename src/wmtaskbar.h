@@ -124,6 +124,21 @@ public:
     static void restoreTaskOrder();
     static void holdTaskOrder();
 
+    // Window switching by key. The windows of all bars form one cycle:
+    // the monitors in the order of their position (left to right, then
+    // top to bottom), and on each monitor the windows in the order of the
+    // task buttons of its bar. A window counts for the bar of the monitor
+    // it is on; windows of a monitor without a bar count for the primary
+    // bar. Starting from the focused window, switchToNext() goes on to the
+    // next window on its monitor, then to the first window of the next
+    // monitor, and so on around, switchToPrev() the other way. The move
+    // functions shift the button of the focused window on the bar of its
+    // monitor.
+    static void switchToPrev();
+    static void switchToNext();
+    static void movePrev();
+    static void moveNext();
+
     // Hotplug support (Piece 5). The bars are created for a particular
     // monitor layout: how many bars, which screen is primary, and which
     // screen each pinned singleton applet resolved to. recordSignature()
@@ -188,13 +203,13 @@ public:
     bool autoTimer(bool show);
     void updateFullscreen();
     Window edgeTriggerWindow() { return fEdgeTrigger->handle(); }
-    void switchToPrev();
-    void switchToNext();
-    void movePrev();
-    void moveNext();
     void refresh();
 
 private:
+    static TaskBar* barOfWindow(ClientData* data);
+    static void collectWindowCycle(YArray<TaskBarApp*>& cycle);
+    static void switchWindow(int step);
+
     void popOut();
     void obtainFocus();
 
