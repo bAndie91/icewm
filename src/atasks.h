@@ -154,8 +154,14 @@ public:
 
     void switchToPrev();
     void switchToNext();
-    void movePrev();
-    void moveNext();
+
+    // Shift the button of the focused window past the next shown button
+    // to the left (step < 0) or right (step > 0). False if there is none
+    // that way, the button is at the end of the pane.
+    bool moveButton(int step);
+    // Put the button of a window at the left or right end of the pane,
+    // unless it is shared with other windows by grouping.
+    void moveToEnd(ClientData* frame, bool right);
 
     int grouping() const { return fTaskGrouping; }
     void regroup();

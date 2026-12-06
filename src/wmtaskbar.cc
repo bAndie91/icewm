@@ -1484,9 +1484,8 @@ static bool monitorBefore(const TaskBar* a, const TaskBar* b) {
     return ra.x() != rb.x() ? ra.x() < rb.x() : ra.y() < rb.y();
 }
 
-// The windows of all bars in switching order, each one once.
-void TaskBar::collectWindowCycle(YArray<TaskBarApp*>& cycle) {
-    YArray<TaskBar*> bars;
+// The bars in the order of their monitors.
+static void barsByPosition(YArray<TaskBar*>& bars) {
     for (int i = 0; i < taskBars.getCount(); ++i) {
         TaskBar* bar = taskBars[i];
         int at = bars.getCount();
@@ -1494,6 +1493,12 @@ void TaskBar::collectWindowCycle(YArray<TaskBarApp*>& cycle) {
             --at;
         bars.insert(at, bar);
     }
+}
+
+// The windows of all bars in switching order, each one once.
+void TaskBar::collectWindowCycle(YArray<TaskBarApp*>& cycle) {
+    YArray<TaskBar*> bars;
+    barsByPosition(bars);
     for (int i = 0; i < bars.getCount(); ++i) {
         if (bars[i]->taskPane() == nullptr)
             continue;
@@ -1528,16 +1533,35 @@ void TaskBar::switchToNext() {
     switchWindow(+1);
 }
 
+// Shift the button of the focused window on the bar of its monitor. At the
+// end of that bar the window moves on to the monitor of the next bar that
+// way, and its button to the near end of that bar: the bars act as one
+// long row, which stops at its first and last button.
+void TaskBar::moveWindowButton(int step) {
+    YFrameWindow* frame = dynamic_cast<YFrameWindow*>(manager->getFocused());
+    TaskBar* bar = frame ? barOfWindow(frame) : nullptr;
+    TaskPane* pane = bar ? bar->taskPane() : nullptr;
+    if (pane == nullptr || pane->getActiveButton() == nullptr ||
+        pane->moveButton(step))
+        return;
+
+    YArray<TaskBar*> bars;
+    barsByPosition(bars);
+    const int at = find(bars, bar) + step;
+    if (inrange(at, 0, bars.getCount() - 1) && bars[at]->taskPane()) {
+        frame->moveToScreen(bars[at]->screen());
+        // Do not wait for the deferred update: the button is needed now.
+        frame->updateAppStatus();
+        bars[at]->taskPane()->moveToEnd(frame, step < 0);
+    }
+}
+
 void TaskBar::movePrev() {
-    TaskBar* bar = barOfWindow(manager->getFocused());
-    if (bar && bar->taskPane())
-        bar->taskPane()->movePrev();
+    moveWindowButton(-1);
 }
 
 void TaskBar::moveNext() {
-    TaskBar* bar = barOfWindow(manager->getFocused());
-    if (bar && bar->taskPane())
-        bar->taskPane()->moveNext();
+    moveWindowButton(+1);
 }
 
 void TaskBar::refresh() {

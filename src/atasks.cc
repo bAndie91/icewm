@@ -1379,25 +1379,35 @@ void TaskPane::endDrag() {
     }
 }
 
-void TaskPane::movePrev() {
+bool TaskPane::moveButton(int step) {
     TaskButton* active = getActiveButton();
-    if (active) {
-        int index = find(fTasks, active);
-        if (index > 0) {
-            fTasks.swap(index, index - 1);
-            relayout(true);
-        }
-    }
+    if (active == nullptr)
+        return false;
+    const int last = fTasks.getCount() - 1;
+    const int index = find(fTasks, active);
+    if (index < 0)
+        return false;
+    int next = index + step;
+    while (inrange(next, 0, last) && fTasks[next]->getShown() == false)
+        next += step;
+    if (inrange(next, 0, last) == false)
+        return false;
+    for (int i = index; i != next; i += step)
+        fTasks.swap(i, i + step);
+    relayout(true);
+    return true;
 }
 
-void TaskPane::moveNext() {
-    TaskButton* active = getActiveButton();
-    if (active) {
-        int index = find(fTasks, active);
-        if (index + 1 < fTasks.getCount()) {
-            fTasks.swap(index, index + 1);
-            relayout(true);
-        }
+void TaskPane::moveToEnd(ClientData* frame, bool right) {
+    TaskBarApp* app = findApp(frame);
+    TaskButton* button = app ? app->button() : nullptr;
+    int index = button ? find(fTasks, button) : -1;
+    if (index >= 0 && button->getCount() <= 1) {
+        const int end = right ? fTasks.getCount() - 1 : 0;
+        const int step = right ? +1 : -1;
+        for (int i = index; i != end; i += step)
+            fTasks.swap(i, i + step);
+        relayout(true);
     }
 }
 

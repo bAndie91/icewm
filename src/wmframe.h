@@ -154,11 +154,12 @@ public:
     void outlineMove();
     // Dragging a maximized window across monitors: the window follows the
     // pointer to the monitor under it and is re-maximized there.
+    // moveToScreen() also moves a window to a monitor by key.
     bool isMaximizedAny() const { return isMaximizedHoriz() || isMaximizedVert(); }
     int pointerScreen(int rootX, int rootY) const;
     bool relocateNormalGeometry(int screen, int& ix, int& iy, int& iw, int& ih) const;
     YRect maximizedGeometryOn(int screen);
-    void moveMaximizedToScreen(int screen);
+    void moveToScreen(int screen);
     void unmaximizeForResize();
     void outlineResize();
 

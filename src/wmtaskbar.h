@@ -133,7 +133,8 @@ public:
     // next window on its monitor, then to the first window of the next
     // monitor, and so on around, switchToPrev() the other way. The move
     // functions shift the button of the focused window on the bar of its
-    // monitor.
+    // monitor. At the end of that bar the window moves to the monitor of
+    // the next bar that way, its button to the near end of that bar.
     static void switchToPrev();
     static void switchToNext();
     static void movePrev();
@@ -209,6 +210,7 @@ private:
     static TaskBar* barOfWindow(ClientData* data);
     static void collectWindowCycle(YArray<TaskBarApp*>& cycle);
     static void switchWindow(int step);
+    static void moveWindowButton(int step);
 
     void popOut();
     void obtainFocus();

@@ -514,7 +514,7 @@ void YFrameWindow::outlineMove() {
 
     XSync(xapp->display(), False);
     if (maxi && scr != getScreen())
-        moveMaximizedToScreen(scr);
+        moveToScreen(scr);
     else
         moveWindow(xx, yy);
     XUngrabServer(xapp->display());
@@ -1132,8 +1132,9 @@ YRect YFrameWindow::maximizedGeometryOn(int screen) {
     return result;
 }
 
-// Move a maximized window to another monitor and maximize it there.
-void YFrameWindow::moveMaximizedToScreen(int screen) {
+// Move a window to another monitor, keeping its relative position. A
+// maximized or fullscreen window is maximized or made fullscreen there.
+void YFrameWindow::moveToScreen(int screen) {
     int ix, iy, iw, ih;
     if (!relocateNormalGeometry(screen, ix, iy, iw, ih))
         return;
@@ -1228,7 +1229,7 @@ void YFrameWindow::handleMotion(const XMotionEvent &motion) {
         if (isMaximizedAny()) {
             int screen = pointerScreen(motion.x_root, motion.y_root);
             if (screen != getScreen())
-                moveMaximizedToScreen(screen);
+                moveToScreen(screen);
         }
         int newX = x();
         int newY = y();
