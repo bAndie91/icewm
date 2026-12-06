@@ -1476,22 +1476,47 @@ TaskBar* TaskBar::barOfWindow(ClientData* data) {
     return bar ? bar : taskBar;
 }
 
-// Is the monitor of bar `a` before the one of bar `b`: left to right,
-// then top to bottom.
-static bool monitorBefore(const TaskBar* a, const TaskBar* b) {
-    const YRect ra(desktop->getScreenGeometry(a->screen()));
-    const YRect rb(desktop->getScreenGeometry(b->screen()));
-    return ra.x() != rb.x() ? ra.x() < rb.x() : ra.y() < rb.y();
+static YRect monitorOf(const TaskBar* bar) {
+    return desktop->getScreenGeometry(bar->screen());
 }
 
-// The bars in the order of their monitors.
+// The bars in the order of their monitors on the desktop: row by row from
+// the top, each row from left to right. A row begins with the topmost
+// monitor not placed yet, then leftmost, and takes every monitor that
+// starts above its bottom edge. A monitor below, even one that touches
+// the edges of two above it, comes after all monitors of the row above.
 static void barsByPosition(YArray<TaskBar*>& bars) {
-    for (int i = 0; i < taskBars.getCount(); ++i) {
-        TaskBar* bar = taskBars[i];
-        int at = bars.getCount();
-        while (at > 0 && monitorBefore(bar, bars[at - 1]))
-            --at;
-        bars.insert(at, bar);
+    YArray<TaskBar*> rest;
+    for (int i = 0; i < taskBars.getCount(); ++i)
+        rest.append(taskBars[i]);
+
+    while (rest.nonempty()) {
+        int top = 0;
+        for (int i = 1; i < rest.getCount(); ++i) {
+            const YRect a(monitorOf(rest[i])), b(monitorOf(rest[top]));
+            if (a.y() < b.y() || (a.y() == b.y() && a.x() < b.x()))
+                top = i;
+        }
+        const YRect first(monitorOf(rest[top]));
+        const int bottom = first.y() + int(first.height());
+        const int start = bars.getCount();
+
+        for (int i = 0; i < rest.getCount(); ) {
+            const YRect r(monitorOf(rest[i]));
+            if (r.y() >= bottom) {
+                ++i;
+                continue;
+            }
+            int at = bars.getCount();
+            while (at > start) {
+                const YRect o(monitorOf(bars[at - 1]));
+                if (o.x() < r.x() || (o.x() == r.x() && o.y() <= r.y()))
+                    break;
+                --at;
+            }
+            bars.insert(at, rest[i]);
+            rest.remove(i);
+        }
     }
 }
 
@@ -1536,7 +1561,7 @@ void TaskBar::switchToNext() {
 // Shift the button of the focused window on the bar of its monitor. At the
 // end of that bar the window moves on to the monitor of the next bar that
 // way, and its button to the near end of that bar: the bars act as one
-// long row, which stops at its first and last button.
+// long row, which wraps around at its first and last button.
 void TaskBar::moveWindowButton(int step) {
     YFrameWindow* frame = dynamic_cast<YFrameWindow*>(manager->getFocused());
     TaskBar* bar = frame ? barOfWindow(frame) : nullptr;
@@ -1547,12 +1572,16 @@ void TaskBar::moveWindowButton(int step) {
 
     YArray<TaskBar*> bars;
     barsByPosition(bars);
-    const int at = find(bars, bar) + step;
-    if (inrange(at, 0, bars.getCount() - 1) && bars[at]->taskPane()) {
-        frame->moveToScreen(bars[at]->screen());
-        // Do not wait for the deferred update: the button is needed now.
-        frame->updateAppStatus();
-        bars[at]->taskPane()->moveToEnd(frame, step < 0);
+    const int count = bars.getCount();
+    const int index = find(bars, bar);
+    if (count > 1 && index >= 0) {
+        TaskBar* target = bars[(index + step + count) % count];
+        if (target->taskPane()) {
+            frame->moveToScreen(target->screen());
+            // Do not wait for the deferred update: the button is needed now.
+            frame->updateAppStatus();
+            target->taskPane()->moveToEnd(frame, step < 0);
+        }
     }
 }
 

@@ -125,16 +125,17 @@ public:
     static void holdTaskOrder();
 
     // Window switching by key. The windows of all bars form one cycle:
-    // the monitors in the order of their position (left to right, then
-    // top to bottom), and on each monitor the windows in the order of the
-    // task buttons of its bar. A window counts for the bar of the monitor
+    // the monitors in the order of their position (row by row from the
+    // top, each row from left to right), and on each monitor the windows
+    // in the order of the task buttons of its bar. A window counts for the bar of the monitor
     // it is on; windows of a monitor without a bar count for the primary
     // bar. Starting from the focused window, switchToNext() goes on to the
     // next window on its monitor, then to the first window of the next
     // monitor, and so on around, switchToPrev() the other way. The move
     // functions shift the button of the focused window on the bar of its
     // monitor. At the end of that bar the window moves to the monitor of
-    // the next bar that way, its button to the near end of that bar.
+    // the next bar that way, its button to the near end of that bar. Both
+    // wrap around after the last monitor.
     static void switchToPrev();
     static void switchToNext();
     static void movePrev();
