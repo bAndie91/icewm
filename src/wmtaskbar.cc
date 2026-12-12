@@ -1476,48 +1476,13 @@ TaskBar* TaskBar::barOfWindow(ClientData* data) {
     return bar ? bar : taskBar;
 }
 
-static YRect monitorOf(const TaskBar* bar) {
-    return desktop->getScreenGeometry(bar->screen());
-}
-
-// The bars in the order of their monitors on the desktop: row by row from
-// the top, each row from left to right. A row begins with the topmost
-// monitor not placed yet, then leftmost, and takes every monitor that
-// starts above its bottom edge. A monitor below, even one that touches
-// the edges of two above it, comes after all monitors of the row above.
+// The bars in the order of their monitors on the desktop.
 static void barsByPosition(YArray<TaskBar*>& bars) {
-    YArray<TaskBar*> rest;
-    for (int i = 0; i < taskBars.getCount(); ++i)
-        rest.append(taskBars[i]);
-
-    while (rest.nonempty()) {
-        int top = 0;
-        for (int i = 1; i < rest.getCount(); ++i) {
-            const YRect a(monitorOf(rest[i])), b(monitorOf(rest[top]));
-            if (a.y() < b.y() || (a.y() == b.y() && a.x() < b.x()))
-                top = i;
-        }
-        const YRect first(monitorOf(rest[top]));
-        const int bottom = first.y() + int(first.height());
-        const int start = bars.getCount();
-
-        for (int i = 0; i < rest.getCount(); ) {
-            const YRect r(monitorOf(rest[i]));
-            if (r.y() >= bottom) {
-                ++i;
-                continue;
-            }
-            int at = bars.getCount();
-            while (at > start) {
-                const YRect o(monitorOf(bars[at - 1]));
-                if (o.x() < r.x() || (o.x() == r.x() && o.y() <= r.y()))
-                    break;
-                --at;
-            }
-            bars.insert(at, rest[i]);
-            rest.remove(i);
-        }
-    }
+    YArray<int> screens;
+    manager->getScreensByPosition(screens);
+    for (int i = 0; i < screens.getCount(); ++i)
+        if (TaskBar* bar = TaskBar::onScreen(screens[i]))
+            bars.append(bar);
 }
 
 // The windows of all bars in switching order, each one once.

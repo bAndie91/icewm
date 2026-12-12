@@ -245,6 +245,11 @@ public:
     void getCascadePlace(YFrameWindow *frame, int &lastX, int &lastY, int &x, int &y, int w, int h, int xiscreen = -1);
     int getNewWindowScreen(YFrameWindow *frame);
     int getInputScreen(const char* subject);
+    void getScreensByPosition(YArray<int>& screens);
+    int neighborScreen(int screen, int step);
+    YFrameWindow* getLastActiveOnScreen(int screen);
+    void switchMonitor(int step);
+    void moveToMonitor(int step);
     void cascadePlace(YArrange arrange);
     void setWindows(YArrange arrange, YAction action, bool forDesktop = false);
 

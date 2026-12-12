@@ -1141,6 +1141,33 @@ Takes the active window to workspace 11.
 
 Takes the active window to workspace 12.
 
+=item B<KeySysMonitorSwitchPrev>=C<Super+Page_Up>
+
+Goes to the previous monitor: raises and focuses the window that was last
+active there, and makes that the monitor where the user is working, as
+chosen for B<KeySysMenu>. The monitors are taken row by row from the top,
+each row from left to right, as for B<KeyTaskBarSwitchNext>, and the
+first monitor follows the last. A monitor without a window to focus still
+becomes the monitor of the user, but nothing is focused: keys no longer go
+to the window of the monitor left, and hotkeys like B<KeySysMenu> act on
+the empty monitor.
+
+=item B<KeySysMonitorSwitchNext>=C<Super+Page_Down>
+
+Goes to the next monitor, the other way around than
+B<KeySysMonitorSwitchPrev>.
+
+=item B<KeySysWinMovePrevMonitor>=C<Super+Shift+Page_Up>
+
+Moves the active window to the previous monitor and keeps it focused. The
+window keeps its relative position there, and its maximized or fullscreen
+state.
+
+=item B<KeySysWinMoveNextMonitor>=C<Super+Shift+Page_Down>
+
+Moves the active window to the next monitor, the other way around than
+B<KeySysWinMovePrevMonitor>.
+
 =item B<KeySysTileVertical>=C<Alt+Shift+F2>
 
 Tiles all windows from left to right maximized vertically.

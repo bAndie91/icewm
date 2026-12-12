@@ -240,6 +240,10 @@ void YWindowManager::grabKeys() {
 
     gKeySysShowDesktop.grab(win);
     gKeySysShowDesktopAllMonitors.grab(win);
+    gKeySysMonitorSwitchPrev.grab(win);
+    gKeySysMonitorSwitchNext.grab(win);
+    gKeySysWinMovePrevMonitor.grab(win);
+    gKeySysWinMoveNextMonitor.grab(win);
     if (taskBar || showTaskBar) {
         gKeySysCollapseTaskBar.grab(win);
         gKeyTaskBarSwitchNext.grab(win);
@@ -594,6 +598,22 @@ bool YWindowManager::handleWMKey(const XKeyEvent& key, bool repeating) {
     } else if (gKeySysShowDesktopAllMonitors == key) {
         XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
         toggleDesktop();
+        return true;
+    } else if (gKeySysMonitorSwitchPrev == key) {
+        XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
+        switchMonitor(-1);
+        return true;
+    } else if (gKeySysMonitorSwitchNext == key) {
+        XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
+        switchMonitor(+1);
+        return true;
+    } else if (gKeySysWinMovePrevMonitor == key) {
+        XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
+        moveToMonitor(-1);
+        return true;
+    } else if (gKeySysWinMoveNextMonitor == key) {
+        XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
+        moveToMonitor(+1);
         return true;
     } else if (gKeySysCollapseTaskBar == key) {
         XAllowEvents(xapp->display(), AsyncKeyboard, key.time);
@@ -1713,14 +1733,14 @@ int YWindowManager::getInputScreen(const char* subject) {
                 wmapp ? wmapp->keyboardUsedLastNotPointer() : 0,
                 wmapp ? wmapp->lastClickScreenWithoutFocusChange() : -1,
                 fFocusWin ? "yes" : "none");
-    if (wmapp && wmapp->keyboardUsedLastNotPointer() && fFocusWin) {
+    if (wmapp && wmapp->keyboardUsedLastNotPointer()) {
         // A click that left the focus alone (root window, taskbar) moved
         // the user's attention to that monitor although the focused
         // window did not follow.
         int c = wmapp->lastClickScreenWithoutFocusChange();
         if (inrange(c, 0, count - 1))
             return pick("click without focus change", c);
-        int s = fFocusWin->getScreen();
+        int s = fFocusWin ? fFocusWin->getScreen() : -1;
         if (inrange(s, 0, count - 1))
             return pick("keyboard, focused window", s);
     }
@@ -1738,6 +1758,110 @@ int YWindowManager::getInputScreen(const char* subject) {
 
     int s = fFocusWin ? fFocusWin->getScreen() : xineramaPrimaryScreen;
     return pick("fallback", inrange(s, 0, count - 1) ? s : 0);
+}
+
+// The monitors in the order of their position on the desktop: row by row
+// from the top, each row from left to right. A row begins with the topmost
+// monitor not placed yet, then leftmost, and takes every monitor that
+// starts above its bottom edge. A monitor below, even one that touches
+// the edges of two above it, comes after all monitors of the row above.
+void YWindowManager::getScreensByPosition(YArray<int>& screens) {
+    YArray<int> rest;
+    for (int i = 0; i < getScreenCount(); ++i)
+        rest.append(i);
+
+    while (rest.nonempty()) {
+        int top = 0;
+        for (int i = 1; i < rest.getCount(); ++i) {
+            const YRect a(getScreenGeometry(rest[i]));
+            const YRect b(getScreenGeometry(rest[top]));
+            if (a.y() < b.y() || (a.y() == b.y() && a.x() < b.x()))
+                top = i;
+        }
+        const YRect first(getScreenGeometry(rest[top]));
+        const int bottom = first.y() + int(first.height());
+        const int start = screens.getCount();
+
+        for (int i = 0; i < rest.getCount(); ) {
+            const YRect r(getScreenGeometry(rest[i]));
+            if (r.y() >= bottom) {
+                ++i;
+                continue;
+            }
+            int at = screens.getCount();
+            while (at > start) {
+                const YRect o(getScreenGeometry(screens[at - 1]));
+                if (o.x() < r.x() || (o.x() == r.x() && o.y() <= r.y()))
+                    break;
+                --at;
+            }
+            screens.insert(at, rest[i]);
+            rest.remove(i);
+        }
+    }
+}
+
+// The monitor `step` places after `screen` in the order of the monitors,
+// wrapping around at both ends. -1 if there is no other monitor.
+int YWindowManager::neighborScreen(int screen, int step) {
+    YArray<int> screens;
+    getScreensByPosition(screens);
+    const int count = screens.getCount();
+    const int index = find(screens, screen);
+    return count > 1 && index >= 0 ? screens[(index + step % count + count) % count]
+                                   : -1;
+}
+
+// The window the user was last in on a monitor, among those that can be
+// switched to: on the current workspace, not minimized or hidden.
+YFrameWindow* YWindowManager::getLastActiveOnScreen(int screen) {
+    for (YFrameIter f = focusedReverseIterator(); ++f; ) {
+        if (f->getScreen() == screen &&
+            f->isManaged() &&
+            f->client() && f->client()->adopted() &&
+            f->client()->destroyed() == false &&
+            f->isUnmapped() == false &&
+            f->visibleNow() &&
+            f->canFocus() &&
+            TaskBar::isTaskBar(f->client()) == false)
+        {
+            return f;
+        }
+    }
+    return nullptr;
+}
+
+// Go to the next (step > 0) or previous monitor: raise and focus the window
+// last active there. The monitor of the user's attention changes with it.
+// If that monitor has no such window, nothing is focused: keys must not go
+// to the window of the monitor left, and hotkeys act on the empty monitor.
+void YWindowManager::switchMonitor(int step) {
+    const int target = neighborScreen(getInputScreen("switch monitor"), step);
+    if (target < 0)
+        return;
+    if (YFrameWindow* frame = getLastActiveOnScreen(target))
+        frame->activateWindow(true);
+    else
+        setFocus(nullptr);
+    if (wmapp)
+        wmapp->noteScreenActivity(target);
+}
+
+// Take the active window to the next (step > 0) or previous monitor and
+// keep it focused.
+void YWindowManager::moveToMonitor(int step) {
+    YFrameWindow* frame = getFocus();
+    if (frame == nullptr || frame->canMove() == false ||
+        TaskBar::isTaskBar(frame->client()))
+        return;
+    const int target = neighborScreen(frame->getScreen(), step);
+    if (target < 0)
+        return;
+    frame->moveToScreen(target);
+    if (getFocus() != frame)
+        frame->activate();
+    if (wmapp)
+        wmapp->noteScreenActivity(target);
 }
 
 void YWindowManager::getNewPosition(YFrameWindow *frame, int &x, int &y,
