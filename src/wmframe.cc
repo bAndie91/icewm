@@ -3824,8 +3824,7 @@ void YFrameWindow::removeAppStatus() {
     for (int i = 0; i < taskBars.getCount(); ++i) {
         TaskBarApp* task = (i < fTaskBarApps.getCount()) ? fTaskBarApps[i] : nullptr;
         TrayApp* tray = (i < fTrayApps.getCount()) ? fTrayApps[i] : nullptr;
-        if (task || tray)
-            taskBars[i]->delistFrame(this, task, tray);
+        taskBars[i]->delistFrame(this, task, tray);
     }
     fTaskBarApps.clear();
     fTrayApps.clear();
