@@ -1308,9 +1308,10 @@ void TaskBar::handleClientMessage(const XClientMessageEvent& message) {
 }
 
 void TaskBar::actionPerformed(YAction action, unsigned int modifiers) {
-    // The show desktop button only concerns the monitor of its own bar.
+    // The show desktop button only concerns the monitor of its own bar,
+    // unless shift is held: then it concerns all monitors.
     if (action == actionShowDesktop)
-        manager->toggleDesktop(fScreen);
+        manager->toggleDesktop(hasbit(modifiers, ShiftMask) ? -1 : fScreen);
     else
         wmActionListener->actionPerformed(action, modifiers);
 }

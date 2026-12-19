@@ -1205,7 +1205,8 @@ Hides all windows.
 Unmaps all windows to show the desktop. With several monitors only the
 windows of the monitor where the user is working are unmapped, chosen as
 for B<KeySysMenu>. The show desktop button of a task bar likewise acts on
-the monitor of that task bar.
+the monitor of that task bar, unless Shift is held while clicking it: then
+it acts on all monitors, like B<KeySysShowDesktopAllMonitors>.
 
 The desktop counts as shown when no window is left on it, however the
 windows got minimized. The key then brings back the windows it unmapped
