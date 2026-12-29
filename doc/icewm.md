@@ -510,6 +510,11 @@ The following settings can be set to value 1 (enabled) or value 0 (disabled).
 
   Window can be resized when maximized.
 
+- `MoveMaximized = 0`
+
+  Window can be dragged away when maximized. It then is not maximized any
+  more, but keeps its size.
+
 - `MinimizeToDesktop = 0`
 
   Window is minimized to desktop area (in addition to the taskbar).

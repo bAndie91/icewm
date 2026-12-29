@@ -367,18 +367,18 @@ void YFrameWindow::handleMoveMouse(const XMotionEvent &motion, int &newX, int &n
             }
         }
     }
-    // A maximized window never leaves the work area of its monitor (Shift
-    // does not override this, otherwise it could end up straddling two
-    // monitors, maximized on neither).
+    // Unless MoveMaximized, a maximized window never leaves the work area of
+    // its monitor (Shift does not override this, otherwise it could end up
+    // straddling two monitors, maximized on neither).
     if ((!(motion.state & ShiftMask) && EdgeResistance == 10000) ||
-        isMaximizedHoriz()) {
+        (!moveMaximized && isMaximizedHoriz())) {
         if (newX + int(width()) + n * borderX() > Mx)
             newX = Mx - int(width()) - n * borderX();
         if (newX < mx)
             newX = mx;
     }
     if ((!(motion.state & ShiftMask) && EdgeResistance == 10000) ||
-        isMaximizedVert()) {
+        (!moveMaximized && isMaximizedVert())) {
         if (newY + int(height()) + n * borderY() > My)
             newY = My - int(height()) - n * borderY();
         if (newY < my)
@@ -445,7 +445,7 @@ void YFrameWindow::handleResizeMouse(const XMotionEvent &motion,
 
 void YFrameWindow::outlineMove() {
     int xx(x()), yy(y()), ww(width()), hh(height());
-    const bool maxi = isMaximizedAny();
+    const bool maxi = !moveMaximized && isMaximizedAny();
     int scr = getScreen();
     bool raise = false;
 
@@ -515,8 +515,10 @@ void YFrameWindow::outlineMove() {
     XSync(xapp->display(), False);
     if (maxi && scr != getScreen())
         moveToScreen(scr);
-    else
+    else {
+        unmaximizeForMove(xx, yy);
         moveWindow(xx, yy);
+    }
     XUngrabServer(xapp->display());
 
     // Holding Ctrl while dragging raises the window, without focusing it.
@@ -581,7 +583,7 @@ void YFrameWindow::outlineResize() {
 
     XSync(xapp->display(), False);
     if (isMaximizedAny() && YRect(xx, yy, ww, hh) != geometry())
-        unmaximizeForResize();
+        unmaximizeInPlace();
     setCurrentGeometryOuter(YRect(xx, yy, ww, hh));
     XUngrabServer(xapp->display());
 }
@@ -1152,13 +1154,13 @@ void YFrameWindow::moveToScreen(int screen) {
     statusMoveSize->setStatus(this);
 }
 
-// A maximized window which the user starts to resize is not maximized any
-// more. Drop the maximized state but keep the geometry the window has right
-// now, so the drag continues from there and later relayouts (redraw, workarea
-// changes, ...) do not snap the window back to the maximized size. The decor
-// which was hidden because of the maximized state (title bar, borders)
-// reappears, inside the current outer geometry.
-void YFrameWindow::unmaximizeForResize() {
+// A maximized window which the user starts to resize, or drags away with
+// MoveMaximized, is not maximized any more. Drop the maximized state but keep
+// the geometry the window has right now, so the drag continues from there and
+// later relayouts (redraw, workarea changes, ...) do not snap the window back
+// to the maximized size. The decor which was hidden because of the maximized
+// state (title bar, borders) reappears, inside the current outer geometry.
+void YFrameWindow::unmaximizeInPlace() {
     if (!isMaximizedAny())
         return;
 
@@ -1168,6 +1170,16 @@ void YFrameWindow::unmaximizeForResize() {
     // the outer size may be the same as before, then no relayout was
     // triggered, but the title bar and borders might have changed.
     performLayout();
+}
+
+// With MoveMaximized, dragging along a maximized direction ends that state.
+bool YFrameWindow::unmaximizeForMove(int newX, int newY) {
+    if (moveMaximized && ((isMaximizedHoriz() && newX != x()) ||
+                          (isMaximizedVert() && newY != y()))) {
+        unmaximizeInPlace();
+        return true;
+    }
+    return false;
 }
 
 void YFrameWindow::moveWindow(int newX, int newY) {
@@ -1212,7 +1224,7 @@ void YFrameWindow::handleMotion(const XMotionEvent &motion) {
         YRect rect(newX, newY, newWidth, newHeight);
         if (rect != geometry() && isMaximizedAny()) {
             // The decor may differ once unmaximized, so recalculate.
-            unmaximizeForResize();
+            unmaximizeInPlace();
             newX = x(); newY = y();
             newWidth = width(); newHeight = height();
             handleResizeMouse(motion, newX, newY, newWidth, newHeight);
@@ -1226,7 +1238,7 @@ void YFrameWindow::handleMotion(const XMotionEvent &motion) {
         statusMoveSize->setStatus(this);
     }
     else if (movingWindow) {
-        if (isMaximizedAny()) {
+        if (isMaximizedAny() && !(moveMaximized && isMaximizedFully())) {
             int screen = pointerScreen(motion.x_root, motion.y_root);
             if (screen != getScreen())
                 moveToScreen(screen);
@@ -1235,6 +1247,10 @@ void YFrameWindow::handleMotion(const XMotionEvent &motion) {
         int newY = y();
 
         handleMoveMouse(motion, newX, newY);
+        if (unmaximizeForMove(newX, newY)) {
+            // The decor may differ once unmaximized, so recalculate.
+            handleMoveMouse(motion, newX, newY);
+        }
         moveWindow(newX, newY);
 
         // Holding Ctrl while dragging raises the window, without focusing it.

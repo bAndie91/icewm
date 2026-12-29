@@ -169,6 +169,11 @@ Hide window borders if window is maximized.
 
 Maximized windows can be resized.
 
+=item B<MoveMaximized>=0
+
+Maximized windows can be dragged away. They then are not maximized any
+more, but keep their size.
+
 =item B<ShowMoveSizeStatus>=1
 
 Show position status window during move/resize.

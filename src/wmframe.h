@@ -153,14 +153,16 @@ public:
     void checkEdgeSwitch(int mouseX, int mouseY);
     void outlineMove();
     // Dragging a maximized window across monitors: the window follows the
-    // pointer to the monitor under it and is re-maximized there.
+    // pointer to the monitor under it and is re-maximized there, unless
+    // MoveMaximized lets the drag take it out of the maximized state.
     // moveToScreen() also moves a window to a monitor by key.
     bool isMaximizedAny() const { return isMaximizedHoriz() || isMaximizedVert(); }
     int pointerScreen(int rootX, int rootY) const;
     bool relocateNormalGeometry(int screen, int& ix, int& iy, int& iw, int& ih) const;
     YRect maximizedGeometryOn(int screen);
     void moveToScreen(int screen);
-    void unmaximizeForResize();
+    void unmaximizeInPlace();
+    bool unmaximizeForMove(int newX, int newY);
     void outlineResize();
 
     void constrainPositionByModifier(int &x, int &y, const XMotionEvent &motion);
